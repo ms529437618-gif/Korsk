@@ -2650,7 +2650,10 @@
         db.mainBoxes = loaded.mainBoxes.map((m) => m.categoryId ? m : Object.assign({}, m, { categoryId: fallbackCatId }));
       }
       if (Array.isArray(loaded.subBoxes)) db.subBoxes = loaded.subBoxes;
-      if (Array.isArray(loaded.courseImages)) db.courseImages = loaded.courseImages;
+      if (Array.isArray(loaded.images)) db.images = loaded.images;
+      if (Array.isArray(loaded.courseImages) && (!Array.isArray(loaded.images) || loaded.images.length === 0)) db.images = loaded.courseImages;
+      if (!db.unreadChats || typeof db.unreadChats !== "object") db.unreadChats = {};
+      if (!db.pendingChatNotif || typeof db.pendingChatNotif !== "object") db.pendingChatNotif = {};
       if (Array.isArray(loaded.feedbacks)) db.feedbacks = loaded.feedbacks;
       if (loaded.chats && typeof loaded.chats === "object") db.chats = loaded.chats;
       if (loaded.unreadForAdmin && typeof loaded.unreadForAdmin === "object") db.unreadForAdmin = loaded.unreadForAdmin;
@@ -2922,7 +2925,7 @@
 
     function getEffectiveWatermarkConfig(student) {
       if (student && student.watermarkConfig) return student.watermarkConfig;
-      return db.uiConfig.watermark;
+      return (db.uiConfig && db.uiConfig.watermark) ? db.uiConfig.watermark : { enabled: true };
     }
 
     function resolveWatermarkText(student, overrideCfg) {
@@ -4317,6 +4320,7 @@
       const newToken = "sess_" + Math.random().toString(36).slice(2) + Date.now();
       student.activeSession = newToken;
 
+      if (!deviceSessions[currentView]) deviceSessions[currentView] = {};
       deviceSessions[currentView].isTrial = false;
       deviceSessions[currentView].token = newToken;
       deviceSessions[currentView].kickMsg = "";
@@ -4329,7 +4333,8 @@
       showToast("تم تفعيل الدخول (اشتراك 30 يوم)");
       renderStudentView();
       } catch (err) {
-        loginAlert.textContent = "حدث خطأ أثناء الدخول، حاول مرة أخرى";
+        console.error("Login error:", err);
+        loginAlert.textContent = "حدث خطأ أثناء الدخول: " + (err && err.message ? err.message : "حاول مرة أخرى");
         loginAlert.classList.add("show");
       } finally {
         loginBtnEl.disabled = false;
