@@ -2398,7 +2398,11 @@
         deviceLabel.textContent = (db.uiConfig && db.uiConfig.platformName) ? db.uiConfig.platformName : "كورسك-korsk";
         adminScreen.classList.remove("active");
         studentScreen.classList.add("active");
-        const wmEnabledEl = document.getElementById("wmEnabled");
+        renderStudentView();
+      }
+    }
+
+    const wmEnabledEl = document.getElementById("wmEnabled");
     const wmPlatformNameEl = document.getElementById("wmPlatformName");
     const wmTextEl = document.getElementById("wmText");
     const wmOpacityEl = document.getElementById("wmOpacity");
@@ -2879,10 +2883,6 @@
       showToast("تم تحديث اسم المنصة");
       renderStudentView();
     });
-
-    renderStudentView();
-      }
-    }
 
     simButtons.forEach((btn) => {
       btn.addEventListener("click", () => switchView(btn.dataset.view));
