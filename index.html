@@ -1670,6 +1670,10 @@
           <button type="button" id="btnGoToWaitingChat" class="btn btn-sm btn-danger-outline" style="white-space:nowrap; background:#dc2626; color:#fff; border-color:#dc2626;">رد الآن</button>
         </div>
 
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:6px 10px; margin-bottom:10px; font-size:12px;">
+          <span id="cloudSyncStatus" style="font-weight:700; color:#475569;">☁️ حالة السيرفر: جاري الفحص...</span>
+          <button type="button" id="btnForceCloudSync" class="btn btn-outline btn-sm" style="width:auto; padding:4px 10px; font-size:11px;">🔄 مزامنة الآن</button>
+        </div>
         <div class="admin-tabs">
           <button type="button" class="admin-tab active" data-tab="activeUsers">المتصلون</button>
           <button type="button" class="admin-tab" data-tab="students">العملاء</button>
@@ -2694,7 +2698,15 @@
     let lastSessSnapshot = JSON.stringify(deviceSessions.phone1);
     let lastRemoteUpdatedAt = "";
     let isSyncingUp = false;
+    let queuedSnapshotStr = null;
 
+    function setCloudStatus(text, color) {
+      const el = document.getElementById("cloudSyncStatus");
+      if (el) {
+        el.textContent = text;
+        if (color) el.style.color = color;
+      }
+    }
 
     async function pushSiteConfigToSupabase() {
       try {
@@ -2702,6 +2714,7 @@
           method: "POST",
           headers: {
             "apikey": SUPABASE_KEY,
+            "Authorization": "Bearer " + SUPABASE_KEY,
             "Content-Type": "application/json",
             "Prefer": "resolution=merge-duplicates"
           },
@@ -2715,13 +2728,18 @@
     }
 
     async function pushDbToSupabase(snapshotStr) {
-      if (isSyncingUp) return;
+      if (isSyncingUp) {
+        queuedSnapshotStr = snapshotStr;
+        return false;
+      }
       isSyncingUp = true;
+      setCloudStatus("☁️ جاري رفع التعديلات للسيرفر...", "#2563eb");
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/korsk_state?on_conflict=id`, {
           method: "POST",
           headers: {
             "apikey": SUPABASE_KEY,
+            "Authorization": "Bearer " + SUPABASE_KEY,
             "Content-Type": "application/json",
             "Prefer": "resolution=merge-duplicates,return=representation"
           },
@@ -2737,15 +2755,26 @@
           if (Array.isArray(rows) && rows[0] && rows[0].updated_at) {
             lastRemoteUpdatedAt = rows[0].updated_at;
           }
+          setCloudStatus("✅ تمت المزامنة مع السيرفر", "#16a34a");
+          return true;
+        } else {
+          setCloudStatus("⚠️ فشل الرفع للسيرفر (" + res.status + ")", "#dc2626");
+          return false;
         }
       } catch (e) {
-        // Offline or Supabase table not created yet — localStorage still works
+        setCloudStatus("⚠️ لا يوجد اتصال بالسيرفر", "#dc2626");
+        return false;
       } finally {
         isSyncingUp = false;
+        if (queuedSnapshotStr) {
+          const nextSnap = queuedSnapshotStr;
+          queuedSnapshotStr = null;
+          pushDbToSupabase(nextSnap);
+        }
       }
     }
 
-    function persistLocalAndCloud() {
+    function persistLocalAndCloud(forcePush) {
       try {
         const sessStr = JSON.stringify(deviceSessions.phone1);
         if (sessStr !== lastSessSnapshot) {
@@ -2753,7 +2782,7 @@
           localStorage.setItem(SESSION_STORAGE_KEY, sessStr);
         }
         const dbStr = JSON.stringify(db);
-        if (dbStr !== lastDbSnapshot) {
+        if (forcePush || dbStr !== lastDbSnapshot) {
           lastDbSnapshot = dbStr;
           localStorage.setItem(DB_STORAGE_KEY, dbStr);
           pushDbToSupabase(dbStr);
@@ -2763,20 +2792,25 @@
 
     async function pullRemoteDb() {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/korsk_state?id=eq.main&select=payload,updated_at`, {
-          headers: { "apikey": SUPABASE_KEY },
+          headers: {
+            "apikey": SUPABASE_KEY,
+            "Authorization": "Bearer " + SUPABASE_KEY
+          },
           signal: ctrl ? ctrl.signal : undefined
         });
-        if (!res.ok) return;
+        if (!res.ok) return { ok: false, reason: "HTTP " + res.status };
         const rows = await res.json();
-        if (!Array.isArray(rows) || !rows[0] || !rows[0].payload) return;
+        if (!Array.isArray(rows) || !rows[0] || !rows[0].payload) {
+          return { ok: false, reason: "لا توجد بيانات مرفوعة على السيرفر بعد" };
+        }
         const remoteTs = rows[0].updated_at || "";
         if (remoteTs && remoteTs !== lastRemoteUpdatedAt) {
           const activeTag = document.activeElement ? document.activeElement.tagName : "";
           const isEditingAdmin = currentView === "admin" && (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT");
-          if (isEditingAdmin) return;
+          if (isEditingAdmin) return { ok: true, skipped: true };
           lastRemoteUpdatedAt = remoteTs;
           applyLoadedDb(rows[0].payload);
           lastDbSnapshot = JSON.stringify(db);
@@ -2787,7 +2821,12 @@
             renderStudentView();
           }
         }
-      } catch (e) {} finally {
+        setCloudStatus("✅ متصل بالسيرفر", "#16a34a");
+        return { ok: true };
+      } catch (e) {
+        const msg = (e && e.name === "AbortError") ? "انتهت مهلة الاتصال (النت بطيء)" : (e && e.message ? e.message : "خطأ شبكة");
+        return { ok: false, reason: msg };
+      } finally {
         if (timer) clearTimeout(timer);
       }
     }
@@ -4270,10 +4309,14 @@
       loginBtnEl.disabled = true;
       loginBtnEl.textContent = "جاري التحقق من الكود...";
       try {
-        await pullRemoteDb();
+        const pullRes = await pullRemoteDb();
         const codeRow = (db.codes || []).find((c) => String(c.code || "").trim().toUpperCase() === val);
         if (!codeRow) {
-          loginAlert.textContent = "الكود غير صحيح أو لم يتم مزامنته بعد، تأكد من الإنترنت وحاول مجدداً";
+          if (pullRes && !pullRes.ok) {
+            loginAlert.textContent = "تعذر تحميل الأكواد من السيرفر: " + (pullRes.reason || "تحقق من الإنترنت");
+          } else {
+            loginAlert.textContent = "الكود غير موجود على السيرفر — افتح لوحة الإدارة على جهازك واضغط (مزامنة الآن)";
+          }
           loginAlert.classList.add("show");
           return;
         }
@@ -5328,6 +5371,7 @@
           db.codes.forEach((c) => { if (c.studentId === st.id) c.disabled = true; });
           const newCode = generateRandomCode();
           db.codes.push({ code: newCode, studentId: st.id, boundDevice: null, disabled: false });
+          persistLocalAndCloud(true);
           showToast(`تم توليد الكود: ${newCode}`);
           renderAdmin();
         });
@@ -5972,6 +6016,15 @@
     });
 
     document.getElementById("btnCancelSitePlan")?.addEventListener("click", resetSitePlanForm);
+
+  
+    document.getElementById("btnForceCloudSync")?.addEventListener("click", async () => {
+      const dbStr = JSON.stringify(db);
+      lastDbSnapshot = dbStr;
+      localStorage.setItem(DB_STORAGE_KEY, dbStr);
+      const ok = await pushDbToSupabase(dbStr);
+      showToast(ok ? "تم رفع كل الأكواد والبيانات للسيرفر بنجاح" : "فشل الرفع للسيرفر، تحقق من الإنترنت");
+    });
 
   </script>
 </body>
