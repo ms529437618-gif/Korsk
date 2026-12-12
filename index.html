@@ -1991,6 +1991,7 @@
 
   <div id="toast" class="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -2648,6 +2649,9 @@
 
     const SUPABASE_URL = "https://pgljpajhiomwgmgitbtn.supabase.co";
     const SUPABASE_KEY = "sb_publishable_eCk4r-8zpZbMsZm7obvu7w_UlsGWSf4";
+    const supaClient = (window.supabase && typeof window.supabase.createClient === "function")
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+      : null;
     const DB_STORAGE_KEY = "korsk_db_v1";
     const SESSION_STORAGE_KEY = "korsk_local_session_v1";
 
@@ -2710,19 +2714,19 @@
 
     async function pushSiteConfigToSupabase() {
       try {
+        const row = { id: "site_config", payload: db.siteConfig || {}, updated_at: new Date().toISOString() };
+        if (supaClient) {
+          await supaClient.from("korsk_state").upsert(row, { onConflict: "id" });
+          return;
+        }
         await fetch(`${SUPABASE_URL}/rest/v1/korsk_state?on_conflict=id`, {
           method: "POST",
           headers: {
             "apikey": SUPABASE_KEY,
-            "Authorization": "Bearer " + SUPABASE_KEY,
             "Content-Type": "application/json",
             "Prefer": "resolution=merge-duplicates"
           },
-          body: JSON.stringify({
-            id: "site_config",
-            payload: db.siteConfig || {},
-            updated_at: new Date().toISOString()
-          })
+          body: JSON.stringify(row)
         });
       } catch (e) {}
     }
@@ -2735,19 +2739,36 @@
       isSyncingUp = true;
       setCloudStatus("☁️ جاري رفع التعديلات للسيرفر...", "#2563eb");
       try {
+        const row = {
+          id: "main",
+          payload: JSON.parse(snapshotStr),
+          updated_at: new Date().toISOString()
+        };
+        if (supaClient) {
+          const { data, error } = await supaClient
+            .from("korsk_state")
+            .upsert(row, { onConflict: "id" })
+            .select("updated_at");
+          await pushSiteConfigToSupabase();
+          if (!error) {
+            if (Array.isArray(data) && data[0] && data[0].updated_at) {
+              lastRemoteUpdatedAt = data[0].updated_at;
+            }
+            setCloudStatus("✅ تمت المزامنة مع السيرفر", "#16a34a");
+            return true;
+          } else {
+            setCloudStatus("⚠️ فشل الرفع (" + (error.code || error.message || "خطأ") + ")", "#dc2626");
+            return false;
+          }
+        }
         const res = await fetch(`${SUPABASE_URL}/rest/v1/korsk_state?on_conflict=id`, {
           method: "POST",
           headers: {
             "apikey": SUPABASE_KEY,
-            "Authorization": "Bearer " + SUPABASE_KEY,
             "Content-Type": "application/json",
             "Prefer": "resolution=merge-duplicates,return=representation"
           },
-          body: JSON.stringify({
-            id: "main",
-            payload: JSON.parse(snapshotStr),
-            updated_at: new Date().toISOString()
-          })
+          body: JSON.stringify(row)
         });
         await pushSiteConfigToSupabase();
         if (res.ok) {
@@ -2794,15 +2815,22 @@
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/korsk_state?id=eq.main&select=payload,updated_at`, {
-          headers: {
-            "apikey": SUPABASE_KEY,
-            "Authorization": "Bearer " + SUPABASE_KEY
-          },
-          signal: ctrl ? ctrl.signal : undefined
-        });
-        if (!res.ok) return { ok: false, reason: "HTTP " + res.status };
-        const rows = await res.json();
+        let rows = null;
+        if (supaClient) {
+          const { data, error } = await supaClient
+            .from("korsk_state")
+            .select("payload,updated_at")
+            .eq("id", "main");
+          if (error) return { ok: false, reason: error.message || String(error.code || "خطأ") };
+          rows = data;
+        } else {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/korsk_state?id=eq.main&select=payload,updated_at`, {
+            headers: { "apikey": SUPABASE_KEY },
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (!res.ok) return { ok: false, reason: "HTTP " + res.status };
+          rows = await res.json();
+        }
         if (!Array.isArray(rows) || !rows[0] || !rows[0].payload) {
           return { ok: false, reason: "لا توجد بيانات مرفوعة على السيرفر بعد" };
         }
