@@ -2620,7 +2620,10 @@
       deviceLabel.textContent = "معاينة كعميل (تعديل مباشر)";
       adminScreen.classList.remove("active");
       studentScreen.classList.add("active");
-  
+      renderStudentView();
+      showToast("تقدر تتصفح وتعدل أي حاجة فوراً");
+    });
+
     // === Android Native Device ID, Persistence, Supabase Cloud Sync & Back Handler ===
     const REAL_DEVICE_ID = (() => {
       try {
@@ -2704,9 +2707,7 @@
             updated_at: new Date().toISOString()
           })
         });
-      } catch (e) {} finally {
-        if (timer) clearTimeout(timer);
-      }
+      } catch (e) {}
     }
 
     async function pushDbToSupabase(snapshotStr) {
@@ -2782,7 +2783,9 @@
             renderStudentView();
           }
         }
-      } catch (e) {}
+      } catch (e) {} finally {
+        if (timer) clearTimeout(timer);
+      }
     }
 
     document.addEventListener("click", () => setTimeout(persistLocalAndCloud, 120), true);
@@ -2834,10 +2837,6 @@
       }
       return false;
     };
-
-    renderStudentView();
-      showToast("تقدر تتصفح وتعدل أي حاجة فوراً");
-    });
 
     document.getElementById("btnExitAdminPreview").addEventListener("click", () => {
       adminPreviewMode = false;
