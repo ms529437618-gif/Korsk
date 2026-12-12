@@ -1678,6 +1678,7 @@
           <button type="button" class="admin-tab" data-tab="feedback">الآراء</button>
           <button type="button" class="admin-tab" data-tab="chat">الشات <span id="adminChatTabBadge" class="tab-dot">0</span></button>
           <button type="button" class="admin-tab" data-tab="uiDesign">الواجهة</button>
+          <button type="button" class="admin-tab" data-tab="sitePlans">باقات الموقع</button>
         </div>
 
         <!-- Tab 1: Active Users Monitor -->
@@ -1921,6 +1922,49 @@
             <button type="button" id="btnResetStudentWm" class="btn btn-outline" style="display:none; margin-top:6px;">استعادة الإعداد الافتراضي لهذا الحساب</button>
           </div>
         </div>
+
+        <!-- Tab 8: Website Plans & Offers -->
+        <div id="tab-sitePlans" class="admin-section">
+          <div class="card">
+            <h3>إعدادات الموقع التعريفي والواتساب</h3>
+            <p class="subtitle" style="margin-bottom:8px;">أي تعديل هنا بيتنشر مباشرة على صفحة الموقع التعريفي بتاعتك.</p>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">رقم الواتساب لاستقبال طلبات الاشتراك</label>
+            <input type="text" id="siteCfgWhatsapp" class="input" placeholder="مثال: 01110628819" />
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">شريط العرض / الإعلان أعلى الموقع</label>
+            <input type="text" id="siteCfgBanner" class="input" placeholder="مثال: 🎉 خصم خاص للطلاب لفترة محدودة!" />
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">اسم أو رابط ملف تحميل التطبيق (APK)</label>
+            <input type="text" id="siteCfgApkUrl" class="input" placeholder="الافتراضي: Korsk.apk" />
+            <button type="button" id="btnSaveSiteCfg" class="btn btn-primary">حفظ ونشر إعدادات الموقع</button>
+          </div>
+
+          <div class="card">
+            <h3 id="sitePlanFormTitle">إضافة باقة أو عرض جديد</h3>
+            <input type="hidden" id="editSitePlanId" value="" />
+            <input type="text" id="sitePlanTitle" class="input" placeholder="اسم الباقة (مثال: الباقة الشاملة — 3 برامج)" />
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="sitePlanPrice" class="input" placeholder="السعر الحالي (مثال: 200 ج.م)" style="flex:1;" />
+              <input type="text" id="sitePlanOldPrice" class="input" placeholder="السعر قبل الخصم - اختياري" style="flex:1;" />
+            </div>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="sitePlanDuration" class="input" placeholder="المدة (مثال: اشتراك شهر / دائم)" style="flex:1;" />
+              <input type="text" id="sitePlanBadge" class="input" placeholder="شارة العرض (مثال: 🔥 الأكثر طلباً)" style="flex:1;" />
+            </div>
+            <textarea id="sitePlanFeatures" class="input" rows="3" placeholder="مميزات الباقة (اكتب كل ميزة في سطر جديد)"></textarea>
+            <label style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; margin-bottom:10px; cursor:pointer;">
+              <input type="checkbox" id="sitePlanFeatured" />
+              تمييز هذه الباقة كأفضل اختيار (إطار ولون مميز)
+            </label>
+            <div style="display:flex; gap:8px;">
+              <button type="button" id="btnSaveSitePlan" class="btn btn-primary" style="flex:1;">حفظ الباقة ونشرها</button>
+              <button type="button" id="btnCancelSitePlan" class="btn btn-outline" style="display:none;">إلغاء</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>الباقات والعروض الحالية على الموقع</h3>
+            <div id="adminSitePlansList"></div>
+          </div>
+        </div>
       </div>
     </section>
   </div>
@@ -2037,6 +2081,58 @@
       codes: [
         { code: "START123", studentId: "st1", boundDevice: null, disabled: false },
       ],
+      siteConfig: {
+        whatsapp: "01110628819",
+        offerBanner: "🎉 عرض خاص للطلاب والموظفين — اشترك الآن واحصل على كود التفعيل فوراً",
+        apkUrl: "Korsk.apk",
+        plans: [
+          {
+            id: "plan_basic",
+            title: "الباقة الأساسية — برنامج واحد",
+            price: "100 ج.م",
+            oldPrice: "150 ج.م",
+            duration: "اشتراك شهر كامل",
+            badge: "🎓 مناسبة للطلاب",
+            featured: false,
+            features: [
+              "الوصول الكامل لكورس برنامج واحد من اختيارك",
+              "ميزة البحث السريع عن أي أداة أو معادلة",
+              "قسم التعلم المنظم بالصور والخطوات",
+              "تحديثات مستمرة للمحتوى مجاناً"
+            ]
+          },
+          {
+            id: "plan_pro",
+            title: "الباقة الشاملة — الـ 3 برامج",
+            price: "200 ج.م",
+            oldPrice: "350 ج.م",
+            duration: "اشتراك شهر كامل",
+            badge: "🔥 الأكثر طلباً — وفر 43%",
+            featured: true,
+            features: [
+              "فتح كورسات Word + Excel + PowerPoint معاً",
+              "البحث السريع في جميع البرامج بلا حدود",
+              "كل الشروحات المصورة والتطبيقات العملية",
+              "أولوية الدعم الفني المباشر داخل التطبيق"
+            ]
+          },
+          {
+            id: "plan_vip",
+            title: "باقة التميز — وصول ممتد",
+            price: "350 ج.م",
+            oldPrice: "500 ج.م",
+            duration: "اشتراك 3 شهور",
+            badge: "💼 للموظفين والخريجين",
+            featured: false,
+            features: [
+              "الوصول الكامل لجميع البرامج الثلاثة لمدة 3 شهور",
+              "شروحات متقدمة للجداول والتقارير والعروض",
+              "إمكانية طلب شروحات إضافية عبر الدعم",
+              "تحديثات تلقائية لكل الدروس الجديدة"
+            ]
+          }
+        ]
+      },
       categories: [
         { id: "cat_word", title: "برنامج وورد (Word)", emoji: "📝", desc: "شرح شامل لكتابة وتنسيق المستندات في Microsoft Word", color: "#2563eb" },
         { id: "cat_excel", title: "برنامج إكسيل (Excel)", emoji: "📊", desc: "الجداول الحسابية والدوال وتحليل البيانات في Microsoft Excel", color: "#16a34a" },
@@ -2559,6 +2655,10 @@
       if (loaded.chats && typeof loaded.chats === "object") db.chats = loaded.chats;
       if (loaded.unreadForAdmin && typeof loaded.unreadForAdmin === "object") db.unreadForAdmin = loaded.unreadForAdmin;
       if (loaded.unreadForStudent && typeof loaded.unreadForStudent === "object") db.unreadForStudent = loaded.unreadForStudent;
+      if (loaded.siteConfig && typeof loaded.siteConfig === "object") {
+        db.siteConfig = Object.assign({}, db.siteConfig, loaded.siteConfig);
+        if (!Array.isArray(db.siteConfig.plans)) db.siteConfig.plans = [];
+      }
       if (loaded.uiConfig && typeof loaded.uiConfig === "object") {
         db.uiConfig = Object.assign({}, db.uiConfig, loaded.uiConfig);
         if (loaded.uiConfig.watermark) {
@@ -2585,6 +2685,27 @@
     let lastRemoteUpdatedAt = "";
     let isSyncingUp = false;
 
+
+    async function pushSiteConfigToSupabase() {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/korsk_state?on_conflict=id`, {
+          method: "POST",
+          headers: {
+            "apikey": SUPABASE_KEY,
+            "Content-Type": "application/json",
+            "Prefer": "resolution=merge-duplicates"
+          },
+          body: JSON.stringify({
+            id: "site_config",
+            payload: db.siteConfig || {},
+            updated_at: new Date().toISOString()
+          })
+        });
+      } catch (e) {} finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
     async function pushDbToSupabase(snapshotStr) {
       if (isSyncingUp) return;
       isSyncingUp = true;
@@ -2602,6 +2723,7 @@
             updated_at: new Date().toISOString()
           })
         });
+        await pushSiteConfigToSupabase();
         if (res.ok) {
           const rows = await res.json();
           if (Array.isArray(rows) && rows[0] && rows[0].updated_at) {
@@ -2632,9 +2754,12 @@
     }
 
     async function pullRemoteDb() {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/korsk_state?id=eq.main&select=payload,updated_at`, {
-          headers: { "apikey": SUPABASE_KEY }
+          headers: { "apikey": SUPABASE_KEY },
+          signal: ctrl ? ctrl.signal : undefined
         });
         if (!res.ok) return;
         const rows = await res.json();
@@ -4139,13 +4264,17 @@
         return;
       }
 
-      await pullRemoteDb();
-      const codeRow = db.codes.find((c) => c.code.toUpperCase() === val);
-      if (!codeRow) {
-        loginAlert.textContent = "الكود غير صحيح";
-        loginAlert.classList.add("show");
-        return;
-      }
+      const loginBtnEl = document.getElementById("btnLogin");
+      loginBtnEl.disabled = true;
+      loginBtnEl.textContent = "جاري التحقق من الكود...";
+      try {
+        await pullRemoteDb();
+        const codeRow = (db.codes || []).find((c) => String(c.code || "").trim().toUpperCase() === val);
+        if (!codeRow) {
+          loginAlert.textContent = "الكود غير صحيح أو لم يتم مزامنته بعد، تأكد من الإنترنت وحاول مجدداً";
+          loginAlert.classList.add("show");
+          return;
+        }
       if (codeRow.disabled) {
         loginAlert.textContent = "هذا الكود غير مفعل أو تم استبداله بكود جديد";
         loginAlert.classList.add("show");
@@ -4196,8 +4325,16 @@
       deviceSessions[currentView].mainBoxId = null;
       deviceSessions[currentView].subBoxId = null;
       codeInput.value = "";
+      persistLocalAndCloud();
       showToast("تم تفعيل الدخول (اشتراك 30 يوم)");
       renderStudentView();
+      } catch (err) {
+        loginAlert.textContent = "حدث خطأ أثناء الدخول، حاول مرة أخرى";
+        loginAlert.classList.add("show");
+      } finally {
+        loginBtnEl.disabled = false;
+        loginBtnEl.textContent = "دخول للكورس";
+      }
     });
 
     document.getElementById("btnRefresh").addEventListener("click", () => {
@@ -5105,6 +5242,7 @@
       const firstWaiting = participants.find((p) => (db.unreadForAdmin[p.id] || 0) > 0);
       switchAdminTab("chat");
       renderAdminChat();
+      renderAdminSitePlansTab();
       if (firstWaiting) {
         adminChatStudentSelect.value = firstWaiting.id;
         renderAdminChat();
@@ -5684,6 +5822,153 @@
 
     renderStudentView();
     playIntroSplash();
+  
+    function renderAdminSitePlansTab() {
+      if (!db.siteConfig) db.siteConfig = { whatsapp: "01110628819", offerBanner: "", apkUrl: "Korsk.apk", plans: [] };
+      const waInput = document.getElementById("siteCfgWhatsapp");
+      const bannerInput = document.getElementById("siteCfgBanner");
+      const apkInput = document.getElementById("siteCfgApkUrl");
+      const listEl = document.getElementById("adminSitePlansList");
+      if (!waInput || !listEl) return;
+
+      if (document.activeElement !== waInput) waInput.value = db.siteConfig.whatsapp || "01110628819";
+      if (document.activeElement !== bannerInput) bannerInput.value = db.siteConfig.offerBanner || "";
+      if (document.activeElement !== apkInput) apkInput.value = db.siteConfig.apkUrl || "Korsk.apk";
+
+      listEl.innerHTML = "";
+      const plans = Array.isArray(db.siteConfig.plans) ? db.siteConfig.plans : [];
+      if (plans.length === 0) {
+        listEl.innerHTML = '<p class="subtitle">لا توجد باقات مضافة حالياً. أضف أول باقة من النموذج أعلاه.</p>';
+        return;
+      }
+
+      plans.forEach((p, idx) => {
+        const card = document.createElement("div");
+        card.className = "student-item";
+        card.style.cssText = p.featured ? "border: 2px solid #2563eb; background: #eff6ff;" : "";
+        const featsText = Array.isArray(p.features) ? p.features.join(" • ") : "";
+        card.innerHTML = `
+          <div style="flex:1;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+              <strong style="font-size:14px;">${p.title}</strong>
+              ${p.badge ? `<span style="font-size:11px; background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:999px; font-weight:700;">${p.badge}</span>` : ""}
+              ${p.featured ? `<span style="font-size:11px; background:#2563eb; color:#fff; padding:2px 8px; border-radius:999px; font-weight:700;">مميزة</span>` : ""}
+            </div>
+            <div style="font-size:13px; font-weight:800; color:#1e40af;">
+              ${p.price} ${p.oldPrice ? `<span style="text-decoration:line-through; color:#94a3b8; font-weight:400; font-size:12px;">${p.oldPrice}</span>` : ""}
+              ${p.duration ? `<span style="color:#475569; font-weight:600; font-size:12px;"> — ${p.duration}</span>` : ""}
+            </div>
+            ${featsText ? `<div style="font-size:11px; color:#64748b; margin-top:4px;">${featsText}</div>` : ""}
+            <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" data-act="up" style="width:auto; padding:4px 10px;">▲</button>
+              <button type="button" class="btn btn-outline btn-sm" data-act="down" style="width:auto; padding:4px 10px;">▼</button>
+              <button type="button" class="btn btn-outline btn-sm" data-act="edit" style="width:auto; padding:4px 10px;">تعديل</button>
+              <button type="button" class="btn btn-outline btn-sm" data-act="del" style="width:auto; padding:4px 10px; color:#dc2626; border-color:#fecaca;">حذف</button>
+            </div>
+          </div>
+        `;
+        card.querySelector('[data-act="up"]').onclick = () => {
+          if (idx === 0) return;
+          const tmp = plans[idx - 1];
+          plans[idx - 1] = plans[idx];
+          plans[idx] = tmp;
+          saveDb(true);
+          renderAdminSitePlansTab();
+        };
+        card.querySelector('[data-act="down"]').onclick = () => {
+          if (idx >= plans.length - 1) return;
+          const tmp = plans[idx + 1];
+          plans[idx + 1] = plans[idx];
+          plans[idx] = tmp;
+          saveDb(true);
+          renderAdminSitePlansTab();
+        };
+        card.querySelector('[data-act="edit"]').onclick = () => {
+          document.getElementById("editSitePlanId").value = p.id;
+          document.getElementById("sitePlanFormTitle").textContent = "تعديل الباقة: " + p.title;
+          document.getElementById("sitePlanTitle").value = p.title || "";
+          document.getElementById("sitePlanPrice").value = p.price || "";
+          document.getElementById("sitePlanOldPrice").value = p.oldPrice || "";
+          document.getElementById("sitePlanDuration").value = p.duration || "";
+          document.getElementById("sitePlanBadge").value = p.badge || "";
+          document.getElementById("sitePlanFeatures").value = Array.isArray(p.features) ? p.features.join("\n") : "";
+          document.getElementById("sitePlanFeatured").checked = !!p.featured;
+          document.getElementById("btnCancelSitePlan").style.display = "inline-flex";
+          document.getElementById("sitePlanTitle").scrollIntoView({ behavior: "smooth", block: "center" });
+        };
+        card.querySelector('[data-act="del"]').onclick = () => {
+          if (!confirm("حذف هذه الباقة من الموقع؟")) return;
+          db.siteConfig.plans = plans.filter((x) => x.id !== p.id);
+          saveDb(true);
+          renderAdminSitePlansTab();
+        };
+        listEl.appendChild(card);
+      });
+    }
+
+    function resetSitePlanForm() {
+      document.getElementById("editSitePlanId").value = "";
+      document.getElementById("sitePlanFormTitle").textContent = "إضافة باقة أو عرض جديد";
+      document.getElementById("sitePlanTitle").value = "";
+      document.getElementById("sitePlanPrice").value = "";
+      document.getElementById("sitePlanOldPrice").value = "";
+      document.getElementById("sitePlanDuration").value = "";
+      document.getElementById("sitePlanBadge").value = "";
+      document.getElementById("sitePlanFeatures").value = "";
+      document.getElementById("sitePlanFeatured").checked = false;
+      document.getElementById("btnCancelSitePlan").style.display = "none";
+    }
+
+    document.getElementById("btnSaveSiteCfg")?.addEventListener("click", () => {
+      if (!db.siteConfig) db.siteConfig = { plans: [] };
+      db.siteConfig.whatsapp = document.getElementById("siteCfgWhatsapp").value.trim() || "01110628819";
+      db.siteConfig.offerBanner = document.getElementById("siteCfgBanner").value.trim();
+      db.siteConfig.apkUrl = document.getElementById("siteCfgApkUrl").value.trim() || "Korsk.apk";
+      saveDb(true);
+      pushSiteConfigToSupabase();
+      alert("تم حفظ ونشر إعدادات الموقع على الإنترنت فوراً!");
+    });
+
+    document.getElementById("btnSaveSitePlan")?.addEventListener("click", () => {
+      if (!db.siteConfig) db.siteConfig = { whatsapp: "01110628819", offerBanner: "", apkUrl: "Korsk.apk", plans: [] };
+      if (!Array.isArray(db.siteConfig.plans)) db.siteConfig.plans = [];
+      const title = document.getElementById("sitePlanTitle").value.trim();
+      const price = document.getElementById("sitePlanPrice").value.trim();
+      if (!title || !price) {
+        alert("من فضلك اكتب اسم الباقة والسعر الحالي.");
+        return;
+      }
+      const editId = document.getElementById("editSitePlanId").value.trim();
+      const features = document.getElementById("sitePlanFeatures").value
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const planObj = {
+        id: editId || ("plan_" + Date.now()),
+        title,
+        price,
+        oldPrice: document.getElementById("sitePlanOldPrice").value.trim(),
+        duration: document.getElementById("sitePlanDuration").value.trim(),
+        badge: document.getElementById("sitePlanBadge").value.trim(),
+        featured: !!document.getElementById("sitePlanFeatured").checked,
+        features
+      };
+      if (editId) {
+        const i = db.siteConfig.plans.findIndex((x) => x.id === editId);
+        if (i >= 0) db.siteConfig.plans[i] = planObj;
+        else db.siteConfig.plans.push(planObj);
+      } else {
+        db.siteConfig.plans.push(planObj);
+      }
+      saveDb(true);
+      pushSiteConfigToSupabase();
+      resetSitePlanForm();
+      renderAdminSitePlansTab();
+      alert("تم حفظ الباقة ونشرها على الموقع!");
+    });
+
+    document.getElementById("btnCancelSitePlan")?.addEventListener("click", resetSitePlanForm);
+
   </script>
 </body>
 </html>
