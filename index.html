@@ -1478,6 +1478,8 @@
       margin: 2px 0 8px;
       text-align: center;
     }
+      /* Client-Only Build: Admin panel separated */
+    #adminScreen { display: none !important; }
   </style>
 </head>
 <body>
@@ -2037,7 +2039,7 @@
     }
 
     const db = {
-      adminPass: "25740872",
+      // Admin panel moved to separate KorskAdmin app
       uiConfig: {
         platformName: "كورسك-korsk",
         logoEmoji: "🎓",
@@ -2843,7 +2845,7 @@
           applyLoadedDb(rows[0].payload);
           lastDbSnapshot = JSON.stringify(db);
           localStorage.setItem(DB_STORAGE_KEY, lastDbSnapshot);
-          if (currentView === "admin") {
+          if (adminScreen && adminScreen.classList.contains("active")) {
             renderAdmin();
           } else {
             renderStudentView();
@@ -2866,23 +2868,63 @@
     pullRemoteDb();
 
     window.handleAndroidBack = function() {
-      const fs = document.getElementById("fsModal");
+      // 1. Close fullscreen image viewer first
+      const fs = document.getElementById("fullscreenViewer");
       if (fs && fs.classList.contains("open")) {
         fs.classList.remove("open");
         return true;
       }
+
+      // 2. Close live support chat drawer if open
       if (typeof studentChatDrawer !== "undefined" && studentChatDrawer && studentChatDrawer.classList.contains("open")) {
         studentChatDrawer.classList.remove("open");
         return true;
       }
-      if (currentView === "admin") {
+
+      // 3. Step back inside Admin Preview mode (or exit preview back to Admin panel)
+      if (adminPreviewMode) {
+        const pSess = adminPreviewSession;
+        if (pSess.mode === "quickSearch") {
+          pSess.mode = "home";
+          if (typeof courseSearchInput !== "undefined" && courseSearchInput) courseSearchInput.value = "";
+          renderStudentView();
+          return true;
+        }
+        if (pSess.mode === "learn") {
+          if (pSess.subBoxId) {
+            pSess.subBoxId = null;
+          } else if (pSess.mainBoxId) {
+            pSess.mainBoxId = null;
+          } else {
+            pSess.mode = "home";
+          }
+          renderStudentView();
+          return true;
+        }
+        if (pSess.mode === "home") {
+          pSess.mode = "categories";
+          pSess.categoryId = null;
+          pSess.mainBoxId = null;
+          pSess.subBoxId = null;
+          renderStudentView();
+          return true;
+        }
+        document.getElementById("btnExitAdminPreview")?.click();
+        return true;
+      }
+
+      // 4. Exit Admin Panel back to login/student screen
+      if (currentView === "admin" || (typeof adminScreen !== "undefined" && adminScreen && adminScreen.classList.contains("active"))) {
         switchView("phone1");
         return true;
       }
+
+      // 5. Step back inside Student / Client Course views
       const sess = deviceSessions.phone1;
       if (sess && (sess.token || sess.isTrial)) {
         if (sess.mode === "quickSearch") {
           sess.mode = "home";
+          if (typeof courseSearchInput !== "undefined" && courseSearchInput) courseSearchInput.value = "";
           renderStudentView();
           return true;
         }
@@ -2906,6 +2948,8 @@
           return true;
         }
       }
+
+      // At root (login screen or categories screen) -> let Android handle exit
       return false;
     };
 
@@ -4314,24 +4358,7 @@
         return;
       }
 
-      // Secret Admin Access: Name = الادارة (or الإدارة), Phone = 0000, Code = adminPass
-      const isSecretAdminName = regName === "الادارة" || regName === "الإدارة";
-      if (isSecretAdminName && regPhone === "0000" && codeInput.value.trim() === db.adminPass) {
-        adminUnlocked = true;
-        loginNameInput.value = "";
-        loginPhoneInput.value = "";
-        codeInput.value = "";
-        deviceLabel.textContent = "لوحة الإدارة";
-        studentScreen.classList.remove("active");
-        adminScreen.classList.add("active");
-        btnOpenStudentChat.classList.remove("visible");
-        const waitingCount = Object.values(db.unreadForAdmin).filter((n) => n > 0).length;
-        if (waitingCount > 0) {
-          showToast(`تنبيه: يوجد ${waitingCount} عميل بانتظار الرد في الشات`);
-        }
-        renderAdmin();
-        return;
-      }
+      // Admin login disabled in Client-Only app
 
       const loginBtnEl = document.getElementById("btnLogin");
       loginBtnEl.disabled = true;
@@ -4446,7 +4473,7 @@
     });
 
     document.getElementById("btnAdminEnter").addEventListener("click", () => {
-      if (adminPassInput.value === db.adminPass) {
+      if (false) {
         adminUnlocked = true;
         adminLockAlert.classList.remove("show");
         renderAdmin();
@@ -4457,6 +4484,7 @@
     });
 
     document.getElementById("btnAdminLock").addEventListener("click", () => {
+      currentView = "phone1";
       adminUnlocked = false;
       adminPreviewMode = false;
       switchView(currentView === "admin" ? "phone1" : currentView);
