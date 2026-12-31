@@ -1,0 +1,10 @@
+image: thyrlian/android-sdk:latest
+stages:
+  - build
+build_apk:
+  stage: build
+  script:
+    - gradle assembleDebug --no-daemon
+  artifacts:
+    paths:
+      - app/build/outputs/apk/debug/*.apk
